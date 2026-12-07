@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventaris Aset Hotel MSGM</title>
+
+  <!-- Library untuk Excel, PDF, dan membaca PDF -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+
+  <style>
+    :root {
+      --navy: #18324b;
+      --blue: #2563eb;
+      --bg: #f3f6fa;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #dce4ee;
+      --green: #16834a;
+      --red: #c0392b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--bg);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    header {
+      padding: 22px 5%;
+      color: white;
+      background: linear-gradient(120deg, #18324b, #26577b);
+    }
+
+    header h1 { margin: 0 0 6px; font-size: 25px; }
+    header p { margin: 0; color: #d8e6f3; }
+
+    main { width: min(1200px, 94%); margin: 24px auto 50px; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .stat, .panel {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: white;
+      box-shadow: 0 3px 12px #16324b0b;
+    }
+
+    .stat { padding: 17px 19px; }
+    .stat span { display: block; color: var(--muted); font-size: 13px; }
+    .stat strong { display: block; margin-top: 7px; color: var(--navy); font-size: 23px; }
+
+    .panel { padding: 20px; margin-bottom: 18px; }
+    .panel h2 { margin: 0 0 16px; font-size: 18px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 13px;
+    }
+
+    label { display: block; color: #334155; font-size: 13px; font-weight: 600; }
+    input, select {
+      width: 100%;
+      min-height: 40px;
+      margin-top: 6px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: white;
+      color: var(--text);
+      font: inherit;
+    }
+
+    input[type="file"] { padding: 7px; }
+    .photo-tools { display: flex; gap: 8px; align-items: end; }
+    .photo-tools button { white-space: nowrap; }
+
+    .form-actions, .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+      margin-top: 15px;
+    }
+
+    button, .file-button {
+      display: inline-flex;
+      min-height: 39px;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 13px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--blue);
+      color: white;
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    button:hover, .file-button:hover { filter: brightness(.94); }
+    button.secondary, .file-button.secondary { background: #e8eef5; color: #23384d; }
+    button.danger { background: #fff0ef; color: var(--red); }
+    button.small { min-height: 31px; padding: 6px 9px; font-size: 12px; }
+
+    #search { max-width: 290px; margin: 0 0 0 auto; }
+    #importFile { display: none; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 11px 9px;
+      border-bottom: 1px solid #e8edf3;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th { background: #f7f9fc; color: #52657a; font-size: 12px; white-space: nowrap; }
+    .asset-photo {
+      width: 46px; height: 46px; border-radius: 6px; object-fit: cover;
+      background: #edf2f7;
+    }
+    .condition {
+      display: inline-block; padding: 4px 8px; border-radius: 20px;
+      background: #edf4ff; color: #315a91; white-space: nowrap;
+    }
+    .empty { padding: 28px; color: var(--muted); text-align: center; }
+    .note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+    #cameraModal {
+      position: fixed; inset: 0; z-index: 5; display: none; place-items: center;
+      padding: 16px; background: #0f172acc;
+    }
+    .camera-box { width: min(560px, 100%); padding: 16px; border-radius: 12px; background: white; }
+    .camera-box video { display: block; width: 100%; max-height: 65vh; background: #111; }
+    .camera-box .form-actions { justify-content: flex-end; }
+
+    @media (max-width: 760px) {
+      .stats { grid-template-columns: 1fr; gap: 9px; }
+      .stat { padding: 13px 15px; }
+      .stat strong { font-size: 20px; }
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      #search { max-width: none; width: 100%; margin: 0; }
+    }
+
+    @media (max-width: 480px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .panel { padding: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Inventaris Aset Hotel MSGM</h1>
+    <p>Pencatatan, dokumentasi foto, dan laporan aset hotel</p>
+  </header>
+
+  <main>
+    <section class="stats" aria-label="Ringkasan inventaris">
+      <div class="stat"><span>Jenis aset tercatat</span><strong id="assetCount">0</strong></div>
+      <div class="stat"><span>Total unit aset</span><strong id="unitCount">0</strong></div>
+      <div class="stat"><span>Estimasi nilai aset</span><strong id="assetValue">Rp0</strong></div>
+    </section>
+
+    <section class="panel">
+      <h2 id="formTitle">Tambah Aset</h2>
+      <form id="assetForm">
+        <input type="hidden" id="editId">
+        <div class="form-grid">
+          <label>Kode aset
+            <input id="code" placeholder="Contoh: MSGM-001" required>
+          </label>
+          <label>Nama aset
+            <input id="name" placeholder="Contoh: AC Split" required>
+          </label>
+          <label>Kategori
+            <input id="category" placeholder="Contoh: Elektronik">
+          </label>
+          <label>Lokasi
+            <input id="location" placeholder="Contoh: Kamar 101">
+          </label>
+          <label>Kondisi
+            <select id="condition">
+              <option>Baik</option>
+              <option>Perlu perbaikan</option>
+              <option>Rusak</option>
+            </select>
+          </label>
+          <label>Jumlah unit
+            <input id="quantity" type="number" min="0" step="1" value="1">
+          </label>
+          <label>Harga per unit (Rp)
+            <input id="price" type="number" min="0" step="1" placeholder="0">
+          </label>
+          <label>Upload foto aset
+            <input id="photoFile" type="file" accept="image/*">
+          </label>
+          <div class="photo-tools">
+            <button type="button" class="secondary" id="openCamera">?? Ambil foto</button>
+            <span id="photoStatus" class="note"></span>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="saveButton">Simpan Aset</button>
+          <button type="button" class="secondary" id="cancelEdit" hidden>Batal Edit</button>
+        </div>
+      </form>
+      <p class="note">Foto disimpan di browser ini. Gunakan foto berukuran kecil agar penyimpanan browser tidak cepat penuh.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Daftar Aset</h2>
+      <div class="toolbar">
+        <button type="button" class="secondary" id="exportExcel">Export Excel</button>
+        <button type="button" class="secondary" id="exportPdf">Export PDF</button>
+        <label for="importFile" class="file-button secondary">Import Excel / PDF</label>
+        <input id="importFile" type="file" accept=".xlsx,.xls,.csv,.pdf">
+        <input id="search" type="search" placeholder="Cari kode, nama, kategori, lokasi...">
+      </div>
+      <p class="note">Impor Excel mendukung kolom kode, nama, kategori, lokasi, kondisi, jumlah, dan harga. Impor PDF paling sesuai untuk PDF laporan yang diekspor dari aplikasi ini.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Foto</th><th>Kode</th><th>Nama aset</th><th>Kategori</th>
+              <th>Lokasi</th><th>Kondisi</th><th>Jumlah</th><th>Nilai</th><th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="assetRows"></tbody>
+        </table>
+        <div id="emptyState" class="empty">Belum ada aset. Tambahkan aset melalui formulir di atas.</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="cameraModal" role="dialog" aria-modal="true" aria-label="Ambil foto aset">
+    <div class="camera-box">
+      <h2>Ambil Foto Aset</h2>
+      <video id="cameraVideo" autoplay playsinline></video>
+      <canvas id="cameraCanvas" hidden></canvas>
+      <div class="form-actions">
+        <button type="button" id="takePhoto">Ambil Foto</button>
+        <button type="button" class="secondary" id="closeCamera">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "hotel-msgm-assets-v1";
+    let assets = loadAssets();
+    let pendingPhoto = "";
+    let cameraStream = null;
+
+    const $ = (id) => document.getElementById(id);
+    const money = (value) => new Intl.NumberFormat("id-ID", {
+      style: "currency", currency: "IDR", maximumFractionDigits: 0
+    }).format(Number(value) || 0);
+
+    function loadAssets() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+      catch { return []; }
+    }
+
+    function saveAssets() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(assets));
+      } catch {
+        alert("Penyimpanan browser penuh. Coba gunakan foto yang lebih kecil.");
+      }
+    }
+
+    function safeText(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[char]));
+    }
+
+    function render() {
+      const query = $("search").value.trim().toLowerCase();
+      const filtered = assets.filter((asset) =>
+        [asset.code, asset.name, asset.category, asset.location, asset.condition]
+          .join(" ").toLowerCase().includes(query)
+      );
+
+      $("assetRows").innerHTML = filtered.map((asset) => `
+        <tr>
+          <td>${asset.photo
+            ? `<img class="asset-photo" src="${asset.photo}" alt="Foto ${safeText(asset.name)}">`
+            : `<span class="asset-photo" style="display:inline-block"></span>`}</td>
+          <td>${safeText(asset.code)}</td>
+          <td>${safeText(asset.name)}</td>
+          <td>${safeText(asset.category || "-")}</td>
+          <td>${safeText(asset.location || "-")}</td>
+          <td><span class="condition">${safeText(asset.condition || "Baik")}</span></td>
+          <td>${Number(asset.quantity) || 0}</td>
+          <td>${money((Number(asset.price) || 0) * (Number(asset.quantity) || 0))}</td>
+          <td>
+            <button class="small secondary" type="button" data-edit="${safeText(asset.id)}">Edit</button>
+            <button class="small danger" type="button" data-delete="${safeText(asset.id)}">Hapus</button>
+          </td>
+        </tr>
+      `).join("");
+
+      $("emptyState").style.display = filtered.length ? "none" : "block";
+      $("assetCount").textContent = assets.length;
+      $("unitCount").textContent = assets.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+      $("assetValue").textContent = money(assets.reduce(
+        (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0
+      ));
+    }
+
+    function resetForm() {
+      $("assetForm").reset();
+      $("editId").value = "";
+      $("quantity").value = 1;
+      $("formTitle").textContent = "Tambah Aset";
+      $("saveButton").textContent = "Simpan Aset";
+      $("cancelEdit").hidden = true;
+      $("photoStatus").textContent = "";
+      pendingPhoto = "";
+    }
+
+    $("assetForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const id = $("editId").value;
+      const oldAsset = assets.find((item) => item.id === id);
+      const asset = {
+        id: id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
+        code: $("code").value.trim(),
+        name: $("name").value.trim(),
+        category: $("category").value.trim(),
+        location: $("location").value.trim(),
+        condition: $("condition").value,
+        quantity: Number($("quantity").value) || 0,
+        price: Number($("price").value) || 0,
+        photo: pendingPhoto || oldAsset?.photo || ""
+      };
+
+      if (oldAsset) assets = assets.map((item) => item.id === id ? asset : item);
+      else assets.unshift(asset);
+
+      saveAssets();
+      resetForm();
+      render();
+    });
+
+    $("cancelEdit").addEventListener("click", resetForm);
+    $("search").addEventListener("input", render);
+
+    $("assetRows").addEventListener("click", (event) => {
+      const editId = event.target.dataset.edit;
+      const deleteId = event.target.dataset.delete;
+
+      if (editId) {
+        const asset = assets.find((item) => item.id === editId);
+        if (!asset) return;
+        $("editId").value = asset.id;
+        $("code").value = asset.code || "";
+        $("name").value = asset.name || "";
+        $("category").value = asset.category || "";
+        $("location").value = asset.location || "";
+        $("condition").value = asset.condition || "Baik";
+        $("quantity").value = asset.quantity ?? 1;
+        $("price").value = asset.price ?? 0;
+        pendingPhoto = "";
+        $("photoStatus").textContent = asset.photo ? "Foto tersimpan" : "";
+        $("formTitle").textContent = "Edit Aset";
+        $("saveButton").textContent = "Simpan Perubahan";
+        $("cancelEdit").hidden = false;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      if (deleteId && confirm("Hapus aset ini?")) {
+        assets = assets.filter((item) => item.id !== deleteId);
+        saveAssets();
+        render();
+      }
+    });
+
+    $("photoFile").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingPhoto = reader.result;
+        $("photoStatus").textContent = "Foto siap disimpan";
+      };
+      reader.readAsDataURL(file);
+    });
+
+    async function stopCamera() {
+      if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop());
+      cameraStream = null;
+      $("cameraVideo").srcObject = null;
+      $("cameraModal").style.display = "none";
+    }
+
+    $("openCamera").addEventListener("click", async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        alert("Kamera tidak tersedia. Buka halaman melalui HTTPS atau localhost.");
+        return;
+      }
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        $("cameraVideo").srcObject = cameraStream;
+        $("cameraModal").style.display = "grid";
+      } catch {
+        alert("Tidak dapat mengakses kamera. Periksa izin kamera pada browser.");
+      }
+    });
+
+    $("takePhoto").addEventListener("click", () => {
+      const video = $("cameraVideo");
+      const canvas = $("cameraCanvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      pendingPhoto = canvas.toDataURL("image/jpeg", 0.72);
+      $("photoStatus").textContent = "Foto kamera siap disimpan";
+      stopCamera();
+    });
+    $("closeCamera").addEventListener("click", stopCamera);
+
+    function exportRows() {
+      return assets.map((asset) => ({
+        Kode: asset.code || "",
+        Nama: asset.name || "",
+        Kategori: asset.category || "",
+        Lokasi: asset.location || "",
+        Kondisi: asset.condition || "",
+        Jumlah: Number(asset.quantity) || 0,
+        "Harga per unit": Number(asset.price) || 0,
+        "Nilai total": (Number(asset.quantity) || 0) * (Number(asset.price) || 0)
+      }));
+    }
+
+    $("exportExcel").addEventListener("click", () => {
+      if (!window.XLSX) return alert("Library Excel belum termuat. Periksa koneksi internet.");
+      const sheet = XLSX.utils.json_to_sheet(exportRows());
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, "Inventaris");
+      XLSX.writeFile(book, "Inventaris_Aset_Hotel_MSGM.xlsx");
+    });
+
+    $("exportPdf").addEventListener("click", () => {
+      if (!window.jspdf) return alert("Library PDF belum termuat. Periksa koneksi internet.");
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const rows = [
+        "Kode | Nama | Kategori | Lokasi | Kondisi | Jumlah | Harga/unit",
+        ...assets.map((asset) => [
+          asset.code, asset.name, asset.category, asset.location, asset.condition,
+          asset.quantity, asset.price
+        ].map((value) => String(value ?? "").replace(/[|\r\n]/g, " ")).join(" | "))
+      ];
+
+      pdf.setFontSize(15);
+      pdf.text("Inventaris Aset Hotel MSGM", 12, 14);
+      pdf.setFontSize(7);
+      let y = 23;
+
+      for (const row of rows) {
+        const lines = pdf.splitTextToSize(row, pageWidth - 24);
+        if (y + lines.length * 4 > 195) {
+          pdf.addPage();
+          y = 14;
+        }
+        pdf.text(lines, 12, y);
+        y += lines.length * 4 + 2;
+      }
+
+      pdf.save("Inventaris_Aset_Hotel_MSGM.pdf");
+    });
+
+    function normalizeKey(key) {
+      return String(key).toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+
+    function fromImportedRow(row) {
+      const normalized = {};
+      for (const [key, value] of Object.entries(row)) normalized[normalizeKey(key)] = value;
+
+      const get = (...keys) => {
+        for (const key of keys) {
+          const value = normalized[normalizeKey(key)];
+          if (value !== undefined && value !== null) return value;
+        }
+        return "";
+      };
+
+      const name = get("nama", "nama aset", "name", "asset name");
+      if (!name) return null;
+
+      return {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        code: String(get("kode", "kode aset", "code", "asset code")),
+        name: String(name),
+        category: String(get("kategori", "category")),
+        location: String(get("lokasi", "location")),
+        condition: String(get("kondisi", "condition") || "Baik"),
+        quantity: Number(get("jumlah", "qty", "quantity")) || 0,
+        price: Number(String(get("harga per unit", "harga", "price", "unit price", "hargaperunit")).replace(/[^\d.-]/g, "")) || 0,
+        photo: ""
+      };
+    }
+
+    async function importExcel(file) {
+      if (!window.XLSX) throw new Error("Library Excel belum termuat.");
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data, { type: "array" });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const imported = XLSX.utils.sheet_to_json(sheet, { defval: "" })
+        .map(fromImportedRow).filter(Boolean);
+      addImportedAssets(imported);
+    }
+
+    async function importPdf(file) {
+      if (!window.pdfjsLib) throw new Error("Library pembaca PDF belum termuat.");
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+
+      const documentPdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const lines = [];
+
+      for (let pageNumber = 1; pageNumber <= documentPdf.numPages; pageNumber++) {
+        const page = await documentPdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const grouped = new Map();
+
+        for (const item of content.items) {
+          if (!item.str?.trim()) continue;
+          const y = Math.round(item.transform[5]);
+          if (!grouped.has(y)) grouped.set(y, []);
+          grouped.get(y).push({ x: item.transform[4], text: item.str });
+        }
+
+        for (const [, parts] of [...grouped.entries()].sort((a, b) => b[0] - a[0])) {
+          lines.push(parts.sort((a, b) => a.x - b.x).map((part) => part.text).join(" ").trim());
+        }
+      }
+
+      const imported = [];
+      for (const line of lines) {
+        if (!line.includes("|")) continue;
+        const cells = line.split("|").map((cell) => cell.trim());
+        if (cells.length < 6 || /^(kode|code)$/i.test(cells[0])) continue;
+        const record = fromImportedRow({
+          kode: cells[0], nama: cells[1], kategori: cells[2], lokasi: cells[3],
+          kondisi: cells[4], jumlah: cells[5], "harga per unit": cells[6] || 0
+        });
+        if (record) imported.push(record);
+      }
+
+      if (!imported.length) {
+        throw new Error("Tidak menemukan baris inventaris yang cocok. Gunakan PDF laporan hasil ekspor aplikasi ini.");
+      }
+      addImportedAssets(imported);
+    }
+
+    function addImportedAssets(imported) {
+      if (!imported.length) {
+        alert("Tidak ada baris aset yang bisa diimpor.");
+        return;
+      }
+      assets = [...imported, ...assets];
+      saveAssets();
+      render();
+      alert(`${imported.length} aset berhasil diimpor.`);
+    }
+
+    $("importFile").addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        if (file.name.toLowerCase().endsWith(".pdf")) await importPdf(file);
+        else await importExcel(file);
+      } catch (error) {
+        alert(`Impor gagal: ${error.message}`);
+      } finally {
+        event.target.value = "";
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
